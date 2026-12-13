@@ -1,0 +1,452 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Floor plan editor</title>
+<style>
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  body { margin: 0; height: 100vh; height: 100dvh; display: grid; grid-template-columns: 360px 1fr; grid-template-rows: 100%; font: 14px/1.35 system-ui, Segoe UI, sans-serif; background: #0f1526; color: #e8ecf5; }
+  aside { display: flex; flex-direction: column; min-height: 0; background: #171f35; border-right: 1px solid #2a3556; }
+  header { padding: 12px 14px 0; }
+  h1 { font-size: 17px; margin: 0 0 6px; }
+  .bar { height: 6px; border-radius: 3px; background: #2a3556; overflow: hidden; } .bar i { display: block; height: 100%; background: #4ad295; transition: width .2s; }
+  #count { font-size: 12px; color: #9fb0d8; margin: 5px 0 8px; }
+  nav { display: flex; gap: 4px; border-bottom: 1px solid #2a3556; }
+  nav button { flex: 1; background: none; border: 0; border-bottom: 3px solid transparent; border-radius: 0; color: #9fb0d8; font-weight: 700; }
+  nav button.on { color: #fff; border-bottom-color: #2f80ed; }
+  .tab { flex: 1; min-height: 0; overflow: auto; padding: 10px 14px; }
+  footer { padding: 10px 14px; border-top: 1px solid #2a3556; }
+  button, select, input, textarea { font: inherit; color: inherit; background: #243052; border: 1px solid #37456f; border-radius: 9px; padding: 8px 10px; }
+  button { cursor: pointer; } button:hover { background: #2e3d69; }
+  button.primary { background: #2f80ed; border-color: #2f80ed; font-weight: 700; width: 100%; padding: 11px; }
+  button.danger { background: #6e2a2f; border-color: #94393f; }
+  .row { display: flex; gap: 6px; margin: 6px 0; } .row > * { flex: 1; min-width: 0; }
+  label { display: block; font-size: 12px; color: #9fb0d8; margin-top: 6px; }
+  input:not([type=checkbox]), select, textarea { width: 100%; }
+  .chips { display: flex; flex-wrap: wrap; gap: 5px; margin: 8px 0; }
+  .chips button { padding: 5px 10px; font-size: 12px; border-radius: 99px; opacity: .45; } .chips button.on { opacity: 1; }
+  h2 { font-size: 12px; text-transform: uppercase; letter-spacing: .07em; color: #9fb0d8; margin: 14px 0 4px; }
+  .dv { display: flex; align-items: center; gap: 8px; width: 100%; text-align: left; margin: 3px 0; padding: 7px 9px; background: #1f2945; border-color: #2a3556; }
+  .dv .ic { width: 26px; height: 26px; flex: none; border-radius: 50%; display: grid; place-items: center; font-size: 13px; color: #0d1220; }
+  .dv b { display: block; font-weight: 600; } .dv small { color: #8f9dc4; }
+  .dv .st { margin-left: auto; flex: none; font-size: 11px; font-weight: 700; padding: 3px 7px; border-radius: 99px; }
+  .st.ok { background: #1d4b39; color: #86efb4; } .st.no { background: #5a4317; color: #ffd27a; } .st.out { background: #333c57; color: #aab4d4; }
+  .dv.sel { border-color: #ffd766; background: #2b3659; }
+  main { position: relative; overflow: hidden; min-width: 0; }
+  svg { width: 100%; height: 100%; display: block; touch-action: none; user-select: none; cursor: grab; }
+  main.placing svg, main.placing .item { cursor: crosshair; }
+  .item { cursor: move; } .item rect.body { stroke: #0d1220; stroke-width: .025; }
+  .item.sel rect.body { stroke: #ffd766; stroke-width: .07; }
+  .item text { font-size: .17px; fill: #0d1220; text-anchor: middle; dominant-baseline: middle; pointer-events: none; font-weight: 600; }
+  .item text.room { font-size: .34px; fill: #8190b8; font-weight: 700; opacity: .75; }
+  .dev circle.dot { stroke: #0d1220; stroke-width: .035; } .dev.sel circle.dot { stroke: #fff; stroke-width: .09; }
+  .dev text.ico { font-size: .23px; } .dev text.lbl { font-size: .15px; paint-order: stroke; stroke: #fff; stroke-width: .05px; }
+  .dim { opacity: .18; pointer-events: none; }
+  .tools { position: absolute; right: 12px; top: 12px; display: flex; flex-direction: column; gap: 6px; }
+  .tools button { width: 42px; height: 42px; padding: 0; font-size: 19px; box-shadow: 0 2px 8px #0006; }
+  .tools button.on { background: #2f80ed; }
+  #hint { position: absolute; left: 50%; top: 12px; transform: translateX(-50%); background: #ffd766; color: #2a1e00; font-weight: 700; padding: 9px 14px; border-radius: 99px; white-space: nowrap; box-shadow: 0 4px 14px #0007; }
+  #card { flex: none; max-height: 52%; overflow: auto; background: #1f2945; border-top: 2px solid #ffd766; padding: 10px 14px 12px; }
+  #card .head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+  #card .head button { padding: 3px 9px; }
+  #eid { font: 11px ui-monospace, Consolas, monospace; color: #8f9dc4; word-break: break-all; margin: 2px 0; }
+  #msg { color: #86efb4; min-height: 18px; margin: 6px 0 0; font-size: 12px; }
+  p.tip { color: #b0bbd9; font-size: 12.5px; margin: 6px 0; }
+  @media (max-width: 760px) { body { grid-template-columns: 1fr; grid-template-rows: 55% 45%; } aside { order: 2; } #hint { white-space: normal; width: 90%; text-align: center; } }
+</style>
+</head>
+<body>
+<aside>
+  <header>
+    <h1>🏠 Floor plan</h1>
+    <div class="bar"><i id="barfill"></i></div>
+    <div id="count"></div>
+    <nav><button id="tabD" class="on">Devices</button><button id="tabA">Furniture and walls</button></nav>
+  </header>
+
+  <section class="tab" id="paneD">
+    <p class="tip"><b>To place a device:</b> tap it in the list, then tap the right spot on the plan. Placed devices can be dragged.</p>
+    <input id="search" type="search" placeholder="Search (name or room)…">
+    <div class="chips" id="chips"></div>
+    <div id="list"></div>
+  </section>
+
+  <section class="tab" id="paneA" hidden>
+    <label style="display:flex;gap:8px;align-items:center;font-size:13px"><input id="lockF" type="checkbox"> 🔒 Lock furniture</label>
+    <label style="display:flex;gap:8px;align-items:center;font-size:13px"><input id="lock" type="checkbox" checked> 🔒 Lock walls, doors, windows, balconies and labels</label>
+    <h2>Add from the list</h2>
+    <div class="row"><select id="addType"></select><button id="add" style="flex:0 0 auto">Add</button></div>
+    <h2>A missing object</h2>
+    <div class="row"><input id="freeName" placeholder="e.g. aquarium, exercise bike…"><button id="addFree" style="flex:0 0 auto">Create</button></div>
+    <h2>My notes</h2>
+    <textarea id="notes" rows="4" placeholder="E.g. the TV socket is behind the unit; the island LED is on the stool side…"></textarea>
+    <p class="tip">Keys: arrows = 5 cm · R = rotate · Del = remove · Ctrl+Z = undo · Ctrl+S = save.</p>
+  </section>
+
+  <div id="card" hidden>
+    <div class="head"><b id="ctitle"></b><button id="close">✕</button></div>
+    <div id="eid"></div>
+    <label>Button label</label><input id="name">
+    <div id="typeBox"><label>Object type</label><select id="type"></select></div>
+    <div class="row">
+      <div id="altBox"><label>Height above floor (cm)</label><input id="alt" type="number" min="0" max="260" step="5"></div>
+      <div id="wBox"><label id="wLbl">Width (cm)</label><input id="w" type="number" min="5" step="5"></div>
+      <div id="dBox"><label>Depth (cm)</label><input id="d" type="number" min="5" step="1"></div>
+    </div>
+    <div class="row" id="rotBox"><button id="rotL">⟲ 15°</button><button id="rot90">Rotate 90°</button><button id="rotR">⟳ 15°</button></div>
+    <label>Note</label><input id="note">
+    <div class="row"><button id="dup">Duplicate</button><button id="outB">Off plan</button><button id="del" class="danger">Remove</button></div>
+  </div>
+
+  <footer>
+    <button class="primary" id="save">💾 Save file</button>
+    <div class="row"><button id="undoB">↶ Undo</button><button id="load">Open</button><button id="reset">Reset</button></div>
+    <button id="old" hidden style="width:100%">Recover changes from the previous version</button>
+    <input id="file" type="file" accept=".json" hidden>
+    <div id="msg"></div>
+  </footer>
+</aside>
+
+<main id="main">
+  <svg id="plan" viewBox="-2.8 -0.2 14.8 16" preserveAspectRatio="xMidYMid meet"></svg>
+  <div class="tools">
+    <button id="zin" title="Zoom in">+</button><button id="zout" title="Zoom out">−</button><button id="fit" title="Whole home">⤢</button>
+    <button id="names" class="on" title="Show labels">Aa</button>
+  </div>
+  <div id="hint" hidden></div>
+</main>
+
+<script src="editor-data.js"></script>
+<script>
+"use strict";
+const NS = "http://www.w3.org/2000/svg", TOP = 13.2, KEY = "floorplan-layout-v3", OLD = "floorplan-layout-v2";
+const $ = id => document.getElementById(id);
+if (!window.CASA) { document.body.textContent = "editor-data.js is missing: it must be in the same folder as floorplan-editor.html."; throw new Error("editor-data.js"); }
+const {catalogue: CAT, renames: REN, base: BASE} = window.CASA;
+const BYENT = Object.fromEntries(CAT.map(c => [c.ent, c]));
+const sy = y => TOP - y;
+const TYPES = {sofa:["Sofa","#8fa3c8",220,95], chaise:["Chaise longue","#8fa3c8",85,120], armchair:["Armchair","#8fa3c8",85,85],
+  coffee_table:["Coffee table","#d8b483",100,60], table:["Table","#d8b483",170,95], chair:["Chair","#c9a06a",40,40], tv:["TV","#3b3f4a",140,8],
+  tv_unit:["TV unit","#e9e6df",200,40], low_cabinet:["Low cabinet","#e9e6df",120,45], wardrobe:["Wardrobe","#e9e6df",200,60],
+  bookcase:["Bookcase","#e9e6df",150,35], shelf:["Shelf","#e9e6df",150,35], bed:["Bed","#a9c4ea",160,210], nightstand:["Nightstand","#d8b483",45,45],
+  desk:["Desk","#d8b483",160,70], office_chair:["Office chair","#aab2c4",55,55], floor_lamp:["Lamp (furniture)","#ffe08a",35,35],
+  plant:["Plant","#7fc27a",45,45], rug:["Rug","#d9d2c3",290,235], fireplace:["Fireplace","#6b6f7a",95,68], kitchen_units:["Kitchen units","#e3cba0",280,62],
+  island:["Island","#e3cba0",160,80], oven_column:["Oven column","#c8ccd4",98,62], fridge:["Fridge","#c8ccd4",60,65],
+  shower:["Shower","#bfe3f2",90,90], bathtub:["Bathtub","#bfe3f2",170,75], wc:["WC","#ffffff",37,55], bidet:["Bidet","#ffffff",35,55],
+  washbasin:["Washbasin","#ffffff",90,48], washing_machine:["Washing machine","#ffffff",60,60], other:["Other","#c7a7e0",80,50],
+  wall:["Wall","#2b3350",100,13], door:["Door","#c98d4b",85,15], window:["Window","#6fc3ff",120,12],
+  balcony:["Balcony","#4a3a2e",300,200], stairs:["Stairs (outside)","#3a415a",250,300], room_label:["Room label","#8190b8",160,40]};
+const STRUCT = new Set(["wall","door","window","balcony","stairs","room_label"]);
+// Home Assistant devices: [group title, icon, colour]
+const KIND = {light:["Lights","💡","#ffd23f"], strip:["LED strips","〰","#ffb020"], socket:["Sockets","🔌","#c792ff"],
+  appliance:["Appliances","♨","#4ad295"], blind:["Blinds","▤","#58a6ff"], awning:["Awnings","⛱","#ff9f43"]};
+const DEVICE = k => Object.prototype.hasOwnProperty.call(KIND, k);
+
+const svg = $("plan");
+let items = [], out = new Set(), selected = null, placing = null, undo = [], drag = null, seq = 0, showNames = true;
+const shown = new Set(Object.keys(KIND)), pointers = new Map();
+let pinch = null;
+
+const el = (tag, attrs, parent) => { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (parent) parent.appendChild(e); return e; };
+const make = (type, name, x, y, w, d, rot) => ({id: ++seq, type, name, x, y, w, d, rot, note: ""});
+function device(c, x, y, len, rot) {
+  const strip = c.type === "strip";
+  return Object.assign(make(c.type, c.name, x, y, strip ? (len || 1.2) : .44, strip ? .08 : .44, rot || 0), {ent: c.ent, alt: c.height});
+}
+
+/* ---------- reading a file (also one saved by the old editor) ---------- */
+function fromFile(data, addDefaults) {
+  seq = 0;
+  const list = [], seen = new Set();
+  out = new Set(data.off_plan || CAT.filter(c => c.offPlan).map(c => c.ent));
+  for (const m of data.items) {
+    let ent = m.entity;
+    if (ent) ent = REN[ent] || ent;
+    const c = ent && BYENT[ent];
+    if (DEVICE(m.type) || c) {
+      if (!c) continue;                                   // device that no longer exists
+      let it;
+      if (c.type === "strip") {
+        const saved = m.type === "strip";              // the old editor stored a point: use the real strip
+        it = saved ? device(c, m.x, m.y, m.width, m.rotation) : device(c, c.pos[0], c.pos[1], c.pos[2], c.pos[3]);
+      } else it = device(c, m.x, m.y);
+      it.name = m.name || c.name; it.note = m.note || ""; if (m.height != null) it.alt = m.height;
+      list.push(it); seen.add(ent);
+    } else if (TYPES[m.type]) list.push(Object.assign(make(m.type, m.name, m.x, m.y, m.width, m.depth, m.rotation), {note: m.note || ""}));
+  }
+  if (addDefaults) for (const c of CAT) if (c.pos && !seen.has(c.ent) && !out.has(c.ent)) list.push(device(c, c.pos[0], c.pos[1], c.pos[2], c.pos[3]));
+  return list;
+}
+const exportData = () => ({version: 2, created: new Date().toISOString(), notes: $("notes").value, off_plan: [...out],
+  items: items.map(i => ({type: i.type, name: i.name, x: +i.x.toFixed(2), y: +i.y.toFixed(2), width: +i.w.toFixed(2), depth: +i.d.toFixed(2),
+    rotation: i.rot, note: i.note || "", ...(DEVICE(i.type) ? {entity: i.ent, height: +(+i.alt).toFixed(2)} : {})}))});
+const persist = () => { try { localStorage.setItem(KEY, JSON.stringify(exportData())); } catch (e) { $("msg").textContent = "The browser cannot autosave: use “Save file”."; } };
+
+/* ---------- drawing ---------- */
+function drawBase() {
+  const g = el("g", {}, svg);
+  for (const r of [[0,0,5,5],[5,0,8,5],[0,5,4,9],[4,5,8,9]])
+    el("rect", {x:r[0], y:sy(r[3]), width:r[2]-r[0], height:r[3]-r[1], fill:"#e9e4da"}, g);
+  for (let x = -2.5; x <= 12; x += .5) el("line", {x1:x, y1:-.2, x2:x, y2:16, stroke:"#6676a8", "stroke-width":x % 1 === 0 ? .012 : .006, opacity:.45}, g);
+  for (let y = -2.5; y <= 13; y += .5) el("line", {x1:-2.8, y1:sy(y), x2:12, y2:sy(y), stroke:"#6676a8", "stroke-width":y % 1 === 0 ? .012 : .006, opacity:.45}, g);
+  el("g", {id:"items"}, svg);
+}
+const rank = it => ({light:10, socket:10, appliance:10, strip:9, blind:8, awning:8, balcony:0, stairs:0, rug:2, wall:3, window:4, door:4, tv:6, room_label:7}[it.type] ?? 5);
+const furnitureTab = () => !$("paneA").hidden;
+
+function drawDevice(it, g) {
+  const [, ico, color] = KIND[it.type];
+  const gd = el("g", {class:"item dev" + (it === selected ? " sel" : "") + (furnitureTab() || !shown.has(it.type) ? " dim" : ""), transform:`translate(${it.x} ${sy(it.y)})`}, g);
+  gd.dataset.id = it.id;
+  if (it.type === "strip") {
+    const bar = el("g", {transform:`rotate(${it.rot})`}, gd), h = it.w / 2;
+    el("line", {x1:-h, y1:0, x2:h, y2:0, stroke:color, "stroke-width":.22, opacity:.35, "stroke-linecap":"round"}, bar);
+    el("line", {x1:-h, y1:0, x2:h, y2:0, stroke:color, "stroke-width":it === selected ? .11 : .08, "stroke-linecap":"round"}, bar);
+    if (it === selected) for (const s of [-1, 1]) { const k = el("circle", {class:"handle", cx:s*h, cy:0, r:.13, fill:"#fff", stroke:"#0d1220", "stroke-width":.03}, bar); k.dataset.end = s; }
+    el("circle", {class:"dot", r:.11, fill:color}, gd);
+  } else {
+    el("circle", {class:"dot", r:.21, fill:color}, gd);
+    el("text", {class:"ico", x:0, y:.08, style:"text-anchor:middle"}, gd).textContent = ico;
+  }
+  if (showNames || it === selected) el("text", {class:"lbl", x:0, y:it.type === "strip" ? -.14 : .36}, gd).textContent = it.name;
+  el("title", {}, gd).textContent = `${it.name} — ${it.ent}`;
+}
+
+function drawItem(it, g) {
+  const struct = STRUCT.has(it.type), active = furnitureTab() && !(struct ? $("lock").checked : $("lockF").checked);
+  const gi = el("g", {class:"item" + (it === selected ? " sel" : ""), transform:`translate(${it.x} ${sy(it.y)}) rotate(${it.rot})`}, g);
+  gi.dataset.id = it.id;
+  if (!active) gi.setAttribute("style", "pointer-events:none");
+  const r = ((it.rot % 360) + 360) % 360, flip = r > 90 && r < 270 ? "rotate(180)" : "";
+  if (it.type === "room_label") {
+    el("rect", {class:"body", x:-it.w/2, y:-it.d/2, width:it.w, height:it.d, fill:"transparent", style: it === selected ? "" : "stroke:none"}, gi);
+    el("text", {class:"room", x:0, y:0, transform:flip, style:`font-size:${Math.min(.34, it.d*.85)}px`}, gi).textContent = it.name;
+    return;
+  }
+  if (it.d < .2 || it.w < .2) el("rect", {x:-it.w/2-.06, y:-it.d/2-.06, width:it.w+.12, height:it.d+.12, fill:"transparent"}, gi);
+  el("rect", {class:"body", x:-it.w/2, y:-it.d/2, width:it.w, height:it.d, rx:struct ? 0 : .05, fill:TYPES[it.type][1], opacity:it.type === "rug" ? .55 : .96, style:struct && it !== selected ? "stroke:none" : ""}, gi);
+  if (!struct && !["rug","plant","floor_lamp"].includes(it.type)) el("rect", {x:-it.w/2, y:-it.d/2, width:it.w, height:Math.min(.09, it.d/3), fill:"#1d2438"}, gi);
+  if (it.type === "balcony" || it.type === "stairs") el("text", {class:"room", x:0, y:.1, transform:flip}, gi).textContent = it.name;
+  else if (!struct && it.w > .5 && it.d > .2) el("text", {x:0, y:it.type === "rug" ? it.d/2-.18 : .03, transform:flip}, gi).textContent = it.name;
+  el("title", {}, gi).textContent = it.name;
+}
+
+/* ---------- device list ---------- */
+function list() {
+  const q = $("search").value.trim().toLowerCase(), box = $("list"); box.textContent = "";
+  const count = {}; for (const i of items) if (DEVICE(i.type)) count[i.ent] = (count[i.ent] || 0) + 1;
+  for (const [kind, [title, ico, color]] of Object.entries(KIND)) {
+    const rows = CAT.filter(c => c.type === kind && shown.has(kind) && (c.name + " " + c.room).toLowerCase().includes(q));
+    if (!rows.length) continue;
+    box.appendChild(Object.assign(document.createElement("h2"), {textContent: title}));
+    for (const c of rows) {
+      const b = document.createElement("button"), n = count[c.ent] || 0;
+      b.className = "dv" + ((selected && selected.ent === c.ent) || placing === c.ent ? " sel" : "");
+      b.dataset.ent = c.ent;
+      b.innerHTML = `<span class="ic" style="background:${color}">${ico}</span><span><b></b><small></small></span>` +
+        (n ? `<span class="st ok">✓ on the plan${n > 1 ? " ×" + n : ""}</span>` : out.has(c.ent) ? `<span class="st out">off plan</span>` : `<span class="st no">to place</span>`);
+      b.querySelector("b").textContent = c.name; b.querySelector("small").textContent = c.room;
+      b.onclick = () => pick(c.ent);
+      box.appendChild(b);
+    }
+  }
+  const done = CAT.filter(c => count[c.ent] || out.has(c.ent)).length;
+  $("barfill").style.width = (100 * done / CAT.length) + "%";
+  $("count").textContent = done === CAT.length ? `All ${CAT.length} devices are placed ✓` : `${done} of ${CAT.length} placed · ${CAT.length - done} to go`;
+}
+
+function pick(ent) {
+  const found = items.filter(i => DEVICE(i.type) && i.ent === ent);
+  if (found.length) {                                     // already on the plan: select it and bring it into view
+    const next = found[(found.indexOf(selected) + 1) % found.length];
+    selected = next; placing = null;
+    const v = svg.viewBox.baseVal;
+    if (next.x < v.x || next.x > v.x + v.width || sy(next.y) < v.y || sy(next.y) > v.y + v.height) view(next.x - v.width/2, sy(next.y) - v.height/2, v.width, v.height);
+  } else { selected = null; placing = placing === ent ? null : ent; }
+  render();
+}
+
+function card() {
+  $("card").hidden = !selected;
+  if (!selected) return;
+  const s = selected, dev = DEVICE(s.type), strip = s.type === "strip";
+  const set = (id, v) => { if (document.activeElement !== $(id)) $(id).value = v; };
+  $("ctitle").textContent = dev ? `${KIND[s.type][1]} ${BYENT[s.ent].name}` : TYPES[s.type][0];
+  $("eid").textContent = dev ? s.ent : "";
+  $("typeBox").hidden = dev; $("altBox").hidden = !dev; $("wBox").hidden = dev && !strip; $("dBox").hidden = dev; $("rotBox").hidden = dev && !strip; $("outB").hidden = !dev;
+  $("wLbl").textContent = strip ? "Length (cm)" : "Width (cm)";
+  set("name", s.name); set("note", s.note || "");
+  if (dev) set("alt", Math.round(s.alt*100)); else set("type", s.type);
+  set("w", Math.round(s.w*100)); set("d", Math.round(s.d*100));
+}
+
+function render() {
+  const g = $("items"); g.textContent = "";
+  for (const it of [...items].sort((a, b) => (a === selected) - (b === selected) || rank(a) - rank(b))) (DEVICE(it.type) ? drawDevice : drawItem)(it, g);
+  $("main").classList.toggle("placing", !!placing);
+  $("hint").hidden = !placing;
+  if (placing) $("hint").textContent = `Tap the plan where “${BYENT[placing].name}” is · Esc to cancel`;
+  card(); list(); persist();
+}
+
+/* ---------- editing ---------- */
+const snap = v => Math.round(v*20)/20;
+const push = () => { undo.push(JSON.stringify({items, out: [...out]})); if (undo.length > 100) undo.shift(); };
+function goBack() { if (!undo.length) return; const u = JSON.parse(undo.pop()); items = u.items; out = new Set(u.out); selected = null; placing = null; render(); }
+function change(fn) { if (!selected) return; push(); fn(selected); render(); }
+const rotate = a => change(i => { if (!DEVICE(i.type) || i.type === "strip") i.rot = (i.rot + a + 360) % 360; });
+function remove() { if (!selected) return; push(); items = items.filter(i => i !== selected); selected = null; render(); }
+
+function view(x, y, w, h) { svg.setAttribute("viewBox", `${x} ${y} ${w} ${h}`); }
+function zoom(k, cx, cy) {
+  const v = svg.viewBox.baseVal, w = Math.min(24, Math.max(2.5, v.width*k)), f = w / v.width;
+  if (cx == null) { cx = v.x + v.width/2; cy = v.y + v.height/2; }
+  view(cx - (cx - v.x)*f, cy - (cy - v.y)*f, w, v.height*f);
+}
+const screenPoint = (x, y) => new DOMPoint(x, y).matrixTransform(svg.getScreenCTM().inverse());
+const point = ev => { const p = screenPoint(ev.clientX, ev.clientY); return {x: p.x, y: TOP - p.y}; };
+const centre = () => { const v = svg.viewBox.baseVal; return {x: snap(v.x + v.width/2), y: snap(TOP - (v.y + v.height/2))}; };
+
+svg.addEventListener("pointerdown", ev => {
+  document.activeElement.blur();
+  svg.setPointerCapture(ev.pointerId);
+  pointers.set(ev.pointerId, {x: ev.clientX, y: ev.clientY});
+  if (pointers.size === 2) {                               // two fingers: zoom
+    const [a, b] = [...pointers.values()];
+    pinch = {d: Math.hypot(a.x - b.x, a.y - b.y)}; drag = null; return;
+  }
+  const g = ev.target.closest(".item");
+  if (ev.target.dataset.end) { push(); drag = {mode:"end", side:+ev.target.dataset.end, moved:false}; return; }
+  if (!placing && g) {
+    selected = items.find(i => i.id === +g.dataset.id);
+    const p = point(ev); push();
+    drag = {mode:"item", dx:selected.x - p.x, dy:selected.y - p.y, moved:false};
+    render(); return;
+  }
+  const v = svg.viewBox.baseVal;
+  drag = {mode:"pan", sx:ev.clientX, sy:ev.clientY, vx:v.x, vy:v.y, scale:svg.getScreenCTM().a, moved:false};
+});
+svg.addEventListener("pointermove", ev => {
+  if (!pointers.has(ev.pointerId)) return;
+  pointers.set(ev.pointerId, {x: ev.clientX, y: ev.clientY});
+  if (pinch && pointers.size === 2) {
+    const [a, b] = [...pointers.values()], d = Math.hypot(a.x - b.x, a.y - b.y), c = screenPoint((a.x + b.x)/2, (a.y + b.y)/2);
+    zoom(pinch.d / d, c.x, c.y); pinch.d = d; return;
+  }
+  if (!drag) return;
+  if (drag.mode === "pan") {
+    const dx = ev.clientX - drag.sx, dy = ev.clientY - drag.sy;
+    if (!drag.moved && Math.hypot(dx, dy) < 6) return;
+    drag.moved = true; const v = svg.viewBox.baseVal;
+    view(drag.vx - dx/drag.scale, drag.vy - dy/drag.scale, v.width, v.height); return;
+  }
+  const p = point(ev);
+  if (drag.mode === "end") {                               // dragging one end of a strip: length and direction
+    const vx = (p.x - selected.x)*drag.side, vy = (sy(p.y) - sy(selected.y))*drag.side;
+    drag.moved = true;
+    selected.w = Math.max(.2, snap(Math.hypot(vx, vy)*2));
+    selected.rot = (Math.round(Math.atan2(vy, vx)*180/Math.PI/15)*15 + 360) % 360;
+    render(); return;
+  }
+  const x = snap(p.x + drag.dx), y = snap(p.y + drag.dy);
+  if (!drag.moved && Math.hypot(x - selected.x, y - selected.y) < .08) return;
+  drag.moved = true; selected.x = x; selected.y = y; render();
+});
+function release(ev) {
+  if (!pointers.delete(ev.pointerId)) return;
+  if (pinch) { if (pointers.size < 2) pinch = null; drag = null; return; }
+  if (drag && drag.mode === "pan" && !drag.moved && ev.type === "pointerup") {
+    if (placing) {
+      const c = BYENT[placing], p = point(ev);
+      push(); out.delete(c.ent); selected = device(c, snap(p.x), snap(p.y), c.pos && c.pos[2]); items.push(selected); placing = null;
+    } else selected = null;
+    render();
+  } else if (drag && drag.mode !== "pan" && !drag.moved) undo.pop();
+  drag = null;
+}
+svg.addEventListener("pointerup", release);
+svg.addEventListener("pointercancel", release);
+svg.addEventListener("wheel", ev => { ev.preventDefault(); const p = screenPoint(ev.clientX, ev.clientY); zoom(ev.deltaY > 0 ? 1.15 : 1/1.15, p.x, p.y); }, {passive: false});
+
+const FULL = svg.getAttribute("viewBox");
+$("fit").onclick = () => svg.setAttribute("viewBox", FULL);
+$("zin").onclick = () => zoom(1/1.3); $("zout").onclick = () => zoom(1.3);
+$("names").onclick = () => { showNames = !showNames; $("names").classList.toggle("on", showNames); render(); };
+$("close").onclick = () => { selected = null; render(); };
+$("rotL").onclick = () => rotate(-15); $("rotR").onclick = () => rotate(15); $("rot90").onclick = () => rotate(90);
+$("name").onchange = e => change(i => i.name = e.target.value);
+$("note").onchange = e => change(i => i.note = e.target.value);
+$("type").onchange = e => change(i => i.type = e.target.value);
+$("alt").onchange = e => change(i => i.alt = Math.max(0, e.target.value/100));
+$("w").onchange = e => change(i => i.w = Math.max(.05, e.target.value/100));
+$("d").onchange = e => change(i => i.d = Math.max(.05, e.target.value/100));
+$("del").onclick = remove;
+$("outB").onclick = () => { if (!selected) return; push(); const ent = selected.ent; out.add(ent); items = items.filter(i => i.ent !== ent); selected = null; render(); };
+$("dup").onclick = () => change(i => { const c = Object.assign({}, i, {id: ++seq, x: i.x + .4, y: i.y - .4}); items.push(c); selected = c; });
+function addItem(type, name) {
+  push(); const [n, , w, d] = TYPES[type], c = centre();
+  if (STRUCT.has(type)) $("lock").checked = false; else $("lockF").checked = false;
+  selected = make(type, name || n, c.x, c.y, w/100, d/100, 0); items.push(selected); render();
+}
+$("add").onclick = () => addItem($("addType").value);
+$("addFree").onclick = () => { const n = $("freeName").value.trim(); if (!n) return $("freeName").focus(); addItem("other", n); $("freeName").value = ""; };
+$("freeName").onkeydown = e => { if (e.key === "Enter") $("addFree").click(); };
+for (const [btn, pane] of [["tabD", "paneD"], ["tabA", "paneA"]]) $(btn).onclick = () => {
+  for (const [b, p] of [["tabD", "paneD"], ["tabA", "paneA"]]) { $(b).classList.toggle("on", b === btn); $(p).hidden = p !== pane; }
+  selected = null; placing = null; render();
+};
+$("lock").onchange = $("lockF").onchange = () => { selected = null; render(); };
+$("search").oninput = list;
+$("notes").oninput = persist;
+for (const [k, [title, ico]] of Object.entries(KIND)) {
+  const b = Object.assign(document.createElement("button"), {textContent: `${ico} ${title}`, className: "on"});
+  b.onclick = () => { shown.has(k) ? shown.delete(k) : shown.add(k); b.classList.toggle("on", shown.has(k)); if (selected && selected.type === k) selected = null; render(); };
+  $("chips").appendChild(b);
+}
+for (const [k, v] of Object.entries(TYPES)) for (const id of ["type", "addType"]) $(id).appendChild(new Option(v[0], k));
+
+addEventListener("keydown", e => {
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s") { e.preventDefault(); $("save").click(); return; }
+  if (e.key === "Escape") { placing = null; selected = null; document.activeElement.blur(); render(); return; }
+  if (/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) return;
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z") { e.preventDefault(); goBack(); return; }
+  const mv = {ArrowLeft:[-.05,0], ArrowRight:[.05,0], ArrowUp:[0,.05], ArrowDown:[0,-.05]}[e.key];
+  if (mv) { change(i => { i.x = snap(i.x + mv[0]); i.y = snap(i.y + mv[1]); }); e.preventDefault(); }
+  else if (e.key.toLowerCase() === "r") rotate(90);
+  else if (e.key === "Delete" || e.key === "Backspace") { remove(); e.preventDefault(); }
+});
+
+$("undoB").onclick = goBack;
+$("save").onclick = () => {
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([JSON.stringify(exportData(), null, 1)], {type: "application/json"}));
+  a.download = "home-layout.json"; a.click(); URL.revokeObjectURL(a.href);
+  $("msg").textContent = "File salvato: home-layout.json (di solito in Download).";
+};
+function open(data, addDefaults, text) {
+  push(); items = fromFile(data, addDefaults); $("notes").value = data.notes || ""; selected = null; placing = null; render(); $("msg").textContent = text;
+}
+$("load").onclick = () => $("file").click();
+$("file").onchange = async e => {
+  try { open(JSON.parse(await e.target.files[0].text()), false, "File loaded."); }
+  catch (err) { $("msg").textContent = "Invalid file."; }
+  e.target.value = "";
+};
+$("reset").onclick = () => { if (confirm("Go back to the project layout? Changes not saved to a file will be lost.")) open(BASE, true, "Project layout reloaded."); };
+
+drawBase();
+let stored = null, previous = null;
+try { stored = JSON.parse(localStorage.getItem(KEY)); previous = JSON.parse(localStorage.getItem(OLD)); } catch (e) { /* start from the project layout */ }
+if (previous && previous.items) {
+  $("old").hidden = false;
+  $("old").onclick = () => open({notes: previous.notes, items: previous.items.map(i => ({type: i.type, name: i.name, x: i.x, y: i.y, width: i.w, depth: i.d, rotation: i.rot, note: i.note, entity: i.ent}))}, true, "Changes from the previous version recovered.");
+}
+const start = stored && stored.items ? stored : BASE;
+items = fromFile(start, start === BASE);
+$("notes").value = start.notes || "";
+render();
+</script>
+</body>
+</html>
